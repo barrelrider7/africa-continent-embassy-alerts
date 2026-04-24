@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>US Embassy Alert Tracker — Africa</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f7f6f3;
+    --surface: #ffffff;
+    --surface2: #f0efe9;
+    --border: rgba(0,0,0,0.10);
+    --border-strong: rgba(0,0,0,0.18);
+    --text: #1a1a18;
+    --text-muted: #6b6b65;
+    --text-hint: #9e9e96;
+    --blue: #185FA5;
+    --blue-dark: #0C447C;
+    --radius: 8px;
+
+    /* Subregion palette */
+    --north-fill:   #C0762A;
+    --north-light:  #FAF0E0;
+    --north-text:   #6B3B08;
+
+    --west-fill:    #2E8B4A;
+    --west-light:   #E2F5E9;
+    --west-text:    #145228;
+
+    --central-fill: #9B3DAB;
+    --central-light:#F5E8F8;
+    --central-text: #5A1468;
+
+    --east-fill:    #1E7DB8;
+    --east-light:   #E4F2FB;
+    --east-text:    #0A4470;
+
+    --south-fill:   #B52525;
+    --south-light:  #FAEAEA;
+    --south-text:   #6B0F0F;
+  }
+
+  body {
+    font-family: 'Georgia', 'Times New Roman', serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .header-left { display: flex; align-items: center; gap: 14px; }
+  .flag-icon {
+    width: 36px; height: 36px;
+    background: linear-gradient(180deg, #B22234 33%, #fff 33%, #fff 66%, #B22234 66%);
+    border-radius: 4px; border: 1px solid var(--border);
+    position: relative; overflow: hidden; flex-shrink: 0;
+  }
+  .flag-icon::before {
+    content: ''; position: absolute; top: 0; left: 0;
+    width: 40%; height: 55%; background: #3C3B6E;
+  }
+  .header-title { font-size: 17px; font-weight: normal; letter-spacing: 0.01em; }
+  .header-sub   { font-size: 12px; color: var(--text-muted); margin-top: 2px; font-family: Arial,sans-serif; }
+
+  #search {
+    padding: 6px 12px; border: 1px solid var(--border-strong);
+    border-radius: var(--radius); font-size: 13px;
+    font-family: Arial,sans-serif; background: var(--surface);
+    color: var(--text); width: 180px; outline: none;
+  }
+  #search:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(24,95,165,.12); }
+
+  .legend {
+    display: flex; gap: 14px; flex-wrap: wrap;
+    padding: 8px 24px; background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    font-size: 12px; color: var(--text-muted); font-family: Arial,sans-serif;
+  }
+  .leg { display: flex; align-items: center; gap: 5px; }
+  .legdot { width: 12px; height: 12px; border-radius: 2px; flex-shrink: 0; }
+
+  .main { display: flex; flex: 1; min-height: 0; }
+
+  .sidebar {
+    width: 230px; flex-shrink: 0; overflow-y: auto;
+    background: var(--surface); border-right: 1px solid var(--border);
+    height: calc(100vh - 116px);
+  }
+  .sec-hdr {
+    font-size: 10px; font-weight: bold; color: var(--text-muted);
+    padding: 7px 12px 4px; background: var(--surface2);
+    text-transform: uppercase; letter-spacing: .07em;
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 1; font-family: Arial,sans-serif;
+  }
+  .citem {
+    display: flex; align-items: center; gap: 7px;
+    padding: 6px 12px; cursor: pointer;
+    border-bottom: 1px solid var(--border);
+    transition: background .1s; border-left: 2px solid transparent;
+  }
+  .citem:hover   { background: var(--surface2); }
+  .citem.active  { background: #E6F1FB; border-left-color: var(--blue); }
+  .citem.hidden  { display: none; }
+  .cname  { font-size: 13px; color: var(--text); flex: 1; line-height: 1.3; font-family: Arial,sans-serif; }
+  .cbadge { font-size: 10px; padding: 1px 5px; border-radius: 3px; font-weight: bold; flex-shrink: 0; font-family: Arial,sans-serif; white-space: nowrap; }
+
+  /* badge colours per subregion */
+  .b-north   { background: var(--north-light);   color: var(--north-text); }
+  .b-west    { background: var(--west-light);    color: var(--west-text); }
+  .b-central { background: var(--central-light); color: var(--central-text); }
+  .b-east    { background: var(--east-light);    color: var(--east-text); }
+  .b-south   { background: var(--south-light);   color: var(--south-text); }
+
+  .mapside { flex: 1; display: flex; flex-direction: column; min-width: 0; background: var(--bg); }
+
+  .infobar {
+    padding: 11px 18px; background: var(--surface);
+    border-bottom: 1px solid var(--border); min-height: 76px;
+  }
+  .info-name  { font-size: 15px; color: var(--text); }
+  .info-sub   { font-size: 12px; color: var(--text-muted); margin-top: 2px; font-family: Arial,sans-serif; }
+  .info-links { display: flex; gap: 6px; margin-top: 7px; flex-wrap: wrap; }
+  .lnk {
+    font-size: 12px; padding: 3px 10px; border-radius: var(--radius);
+    border: 1px solid var(--border-strong); color: var(--text);
+    text-decoration: none; background: var(--surface);
+    font-family: Arial,sans-serif; transition: background .1s;
+  }
+  .lnk:hover { background: var(--surface2); }
+  .lnk.pri   { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .lnk.pri:hover { background: var(--blue-dark); }
+
+  #mapwrap { flex: 1; position: relative; overflow: hidden; }
+  #mapwrap svg { display: block; width: 100%; height: 100%; min-height: 500px; cursor: grab; }
+  #mapwrap svg:active { cursor: grabbing; }
+
+  .cpath { stroke: #fff; stroke-width: .4; transition: opacity .12s; cursor: pointer; }
+  .cpath:hover   { opacity: .72; }
+  .cpath.sel     { stroke: #222; stroke-width: 2; opacity: 1; }
+  .cpath.dimmed  { opacity: .28; }
+  .cpath.untracked { cursor: default; }
+
+  #tt {
+    position: absolute; pointer-events: none;
+    background: var(--surface); border: 1px solid var(--border-strong);
+    border-radius: var(--radius); padding: 5px 10px;
+    font-size: 12px; color: var(--text);
+    white-space: nowrap; display: none; z-index: 10;
+    font-family: Arial,sans-serif;
+  }
+  .zbtns {
+    position: absolute; bottom: 14px; right: 14px;
+    display: flex; flex-direction: column; gap: 4px; z-index: 5;
+  }
+  .zbtn {
+    width: 30px; height: 30px; border: 1px solid var(--border-strong);
+    border-radius: var(--radius); background: var(--surface); color: var(--text);
+    font-size: 17px; cursor: pointer; display: flex;
+    align-items: center; justify-content: center; line-height: 1; font-family: Arial,sans-serif;
+  }
+  .zbtn:hover { background: var(--surface2); }
+  .zbtn.reset { font-size: 12px; }
+  .zhint { position: absolute; bottom: 14px; left: 12px; font-size: 11px; color: var(--text-hint); pointer-events: none; font-family: Arial,sans-serif; }
+
+  footer {
+    background: var(--surface); border-top: 1px solid var(--border);
+    padding: 7px 24px; font-size: 11px; color: var(--text-hint);
+    font-family: Arial,sans-serif; display: flex;
+    justify-content: space-between; flex-wrap: wrap; gap: 4px;
+  }
+
+  @media (max-width:700px) {
+    .main { flex-direction: column; }
+    .sidebar { width: 100%; height: 220px; border-right: none; border-bottom: 1px solid var(--border); }
+    #search { width: 140px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <div class="flag-icon"></div>
+    <div>
+      <div class="header-title">US Embassy Alert Tracker — Africa</div>
+      <div class="header-sub">54 countries · 5 subregions · real-time links to official embassy alerts</div>
+    </div>
+  </div>
+  <input id="search" type="text" placeholder="Search country...">
+</header>
+
+<div class="legend">
+  <div class="leg"><div class="legdot" style="background:#C0762A"></div>North Africa</div>
+  <div class="leg"><div class="legdot" style="background:#2E8B4A"></div>West Africa</div>
+  <div class="leg"><div class="legdot" style="background:#9B3DAB"></div>Central Africa</div>
+  <div class="leg"><div class="legdot" style="background:#1E7DB8"></div>East Africa</div>
+  <div class="leg"><div class="legdot" style="background:#B52525"></div>Southern Africa</div>
+  <div class="leg"><div class="legdot" style="background:#C0BEB4"></div>Not tracked</div>
+</div>
+
+<div class="main">
+  <div class="sidebar" id="sidebar"></div>
+  <div class="mapside">
+    <div class="infobar" id="infobar">
+      <div class="info-name" style="color:#9e9e96">Select a country</div>
+      <div class="info-sub">Click any country on the map or in the list for direct embassy alert links</div>
+    </div>
+    <div id="mapwrap">
+      <div id="tt"></div>
+      <div class="zbtns">
+        <button class="zbtn" id="zin"  title="Zoom in">+</button>
+        <button class="zbtn" id="zout" title="Zoom out">−</button>
+        <button class="zbtn reset" id="zrst" title="Reset view">⌂</button>
+      </div>
+      <div class="zhint">Scroll to zoom · drag to pan</div>
+      <svg id="mapsvg" viewBox="0 0 800 580" preserveAspectRatio="xMidYMid meet">
+        <g id="mg"></g>
+      </svg>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <span>Links go directly to official US Embassy alert archives — updated in real time by each embassy. ★ = embassy currently closed / operations limited.</span>
+  <span>Data: Natural Earth 50m · TopoJSON world-atlas v2</span>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<script>
+/*
+  ISO 3166-1 numeric IDs used by world-atlas (zero-padded to 3 digits).
+  region: north | west | central | east | south
+  note: optional flag shown in infobar (e.g. closed embassies)
+*/
+const COUNTRIES = [
+  // ── NORTH AFRICA ──────────────────────────────────────────────────────────
+  {name:"Algeria",              region:"north", id:"012", alert:"https://dz.usembassy.gov/category/alert/",  home:"https://dz.usembassy.gov/"},
+  {name:"Egypt",                region:"north", id:"818", alert:"https://eg.usembassy.gov/category/alert/",  home:"https://eg.usembassy.gov/"},
+  {name:"Libya",                region:"north", id:"434", alert:"https://ly.usembassy.gov/category/alert/",  home:"https://ly.usembassy.gov/",  note:"★ Embassy closed — limited ops"},
+  {name:"Mauritania",           region:"north", id:"478", alert:"https://mr.usembassy.gov/category/alert/",  home:"https://mr.usembassy.gov/"},
+  {name:"Morocco",              region:"north", id:"504", alert:"https://ma.usembassy.gov/category/alert/",  home:"https://ma.usembassy.gov/"},
+  {name:"Sudan",                region:"north", id:"729", alert:"https://sd.usembassy.gov/category/alert/",  home:"https://sd.usembassy.gov/",  note:"★ Embassy closed since 2023"},
+  {name:"Tunisia",              region:"north", id:"788", alert:"https://tn.usembassy.gov/category/alert/",  home:"https://tn.usembassy.gov/"},
+  {name:"Western Sahara",       region:"north", id:"732", alert:"https://ma.usembassy.gov/category/alert/",  home:"https://ma.usembassy.gov/",  note:"Covered by US Embassy Rabat"},
+
+  // ── WEST AFRICA ───────────────────────────────────────────────────────────
+  {name:"Benin",                region:"west",  id:"204", alert:"https://bj.usembassy.gov/category/alert/",  home:"https://bj.usembassy.gov/"},
+  {name:"Burkina Faso",         region:"west",  id:"854", alert:"https://bf.usembassy.gov/category/alert/",  home:"https://bf.usembassy.gov/"},
+  {name:"Cape Verde",           region:"west",  id:"132", alert:"https://cv.usembassy.gov/category/alert/",  home:"https://cv.usembassy.gov/"},
+  {name:"Côte d'Ivoire",        region:"west",  id:"384", alert:"https://ci.usembassy.gov/category/alert/",  home:"https://ci.usembassy.gov/"},
+  {name:"Gambia",               region:"west",  id:"270", alert:"https://gm.usembassy.gov/category/alert/",  home:"https://gm.usembassy.gov/"},
+  {name:"Ghana",                region:"west",  id:"288", alert:"https://gh.usembassy.gov/category/alert/",  home:"https://gh.usembassy.gov/"},
+  {name:"Guinea",               region:"west",  id:"324", alert:"https://gn.usembassy.gov/category/alert/",  home:"https://gn.usembassy.gov/"},
+  {name:"Guinea-Bissau",        region:"west",  id:"624", alert:"https://sn.usembassy.gov/category/alert/",  home:"https://sn.usembassy.gov/",  note:"Covered by US Embassy Dakar"},
+  {name:"Liberia",              region:"west",  id:"430", alert:"https://lr.usembassy.gov/category/alert/",  home:"https://lr.usembassy.gov/"},
+  {name:"Mali",                 region:"west",  id:"466", alert:"https://ml.usembassy.gov/category/alert/",  home:"https://ml.usembassy.gov/"},
+  {name:"Niger",                region:"west",  id:"562", alert:"https://ne.usembassy.gov/category/alert/",  home:"https://ne.usembassy.gov/"},
+  {name:"Nigeria",              region:"west",  id:"566", alert:"https://ng.usembassy.gov/category/alert/",  home:"https://ng.usembassy.gov/"},
+  {name:"Senegal",              region:"west",  id:"686", alert:"https://sn.usembassy.gov/category/alert/",  home:"https://sn.usembassy.gov/"},
+  {name:"Sierra Leone",         region:"west",  id:"694", alert:"https://sl.usembassy.gov/category/alert/",  home:"https://sl.usembassy.gov/"},
+  {name:"Togo",                 region:"west",  id:"768", alert:"https://tg.usembassy.gov/category/alert/",  home:"https://tg.usembassy.gov/"},
+
+  // ── CENTRAL AFRICA ────────────────────────────────────────────────────────
+  {name:"Cameroon",             region:"central",id:"120",alert:"https://cm.usembassy.gov/category/alert/",  home:"https://cm.usembassy.gov/"},
+  {name:"Central African Rep.", region:"central",id:"140",alert:"https://cf.usembassy.gov/category/alert/",  home:"https://cf.usembassy.gov/"},
+  {name:"Chad",                 region:"central",id:"148",alert:"https://td.usembassy.gov/category/alert/",  home:"https://td.usembassy.gov/"},
+  {name:"Congo (Brazzaville)",  region:"central",id:"178",alert:"https://cg.usembassy.gov/category/alert/",  home:"https://cg.usembassy.gov/"},
+  {name:"Congo (Kinshasa)",     region:"central",id:"180",alert:"https://cd.usembassy.gov/category/alert/",  home:"https://cd.usembassy.gov/"},
+  {name:"Equatorial Guinea",    region:"central",id:"226",alert:"https://gq.usembassy.gov/category/alert/",  home:"https://gq.usembassy.gov/"},
+  {name:"Gabon",                region:"central",id:"266",alert:"https://ga.usembassy.gov/category/alert/",  home:"https://ga.usembassy.gov/"},
+  {name:"São Tomé & Príncipe",  region:"central",id:"678",alert:"https://ga.usembassy.gov/category/alert/",  home:"https://ga.usembassy.gov/",  note:"Covered by US Embassy Libreville"},
+
+  // ── EAST AFRICA ───────────────────────────────────────────────────────────
+  {name:"Burundi",              region:"east",  id:"108", alert:"https://bi.usembassy.gov/category/alert/",  home:"https://bi.usembassy.gov/"},
+  {name:"Comoros",              region:"east",  id:"174", alert:"https://mg.usembassy.gov/category/alert/",  home:"https://mg.usembassy.gov/",  note:"Covered by US Embassy Antananarivo"},
+  {name:"Djibouti",             region:"east",  id:"262", alert:"https://dj.usembassy.gov/category/alert/",  home:"https://dj.usembassy.gov/"},
+  {name:"Eritrea",              region:"east",  id:"232", alert:"https://er.usembassy.gov/category/alert/",  home:"https://er.usembassy.gov/"},
+  {name:"Ethiopia",             region:"east",  id:"231", alert:"https://et.usembassy.gov/category/alert/",  home:"https://et.usembassy.gov/"},
+  {name:"Kenya",                region:"east",  id:"404", alert:"https://ke.usembassy.gov/category/alert/",  home:"https://ke.usembassy.gov/"},
+  {name:"Madagascar",           region:"east",  id:"450", alert:"https://mg.usembassy.gov/category/alert/",  home:"https://mg.usembassy.gov/"},
+  {name:"Malawi",               region:"east",  id:"454", alert:"https://mw.usembassy.gov/category/alert/",  home:"https://mw.usembassy.gov/"},
+  {name:"Mauritius",            region:"east",  id:"480", alert:"https://mu.usembassy.gov/category/alert/",  home:"https://mu.usembassy.gov/"},
+  {name:"Mozambique",           region:"east",  id:"508", alert:"https://mz.usembassy.gov/category/alert/",  home:"https://mz.usembassy.gov/"},
+  {name:"Rwanda",               region:"east",  id:"646", alert:"https://rw.usembassy.gov/category/alert/",  home:"https://rw.usembassy.gov/"},
+  {name:"Seychelles",           region:"east",  id:"690", alert:"https://mu.usembassy.gov/category/alert/",  home:"https://mu.usembassy.gov/",  note:"Covered by US Embassy Port Louis"},
+  {name:"Somalia",              region:"east",  id:"706", alert:"https://so.usembassy.gov/category/alert/",  home:"https://so.usembassy.gov/"},
+  {name:"South Sudan",          region:"east",  id:"728", alert:"https://ss.usembassy.gov/category/alert/",  home:"https://ss.usembassy.gov/"},
+  {name:"Tanzania",             region:"east",  id:"834", alert:"https://tz.usembassy.gov/category/alert/",  home:"https://tz.usembassy.gov/"},
+  {name:"Uganda",               region:"east",  id:"800", alert:"https://ug.usembassy.gov/category/alert/",  home:"https://ug.usembassy.gov/"},
+
+  // ── SOUTHERN AFRICA ───────────────────────────────────────────────────────
+  {name:"Angola",               region:"south", id:"024", alert:"https://ao.usembassy.gov/category/alert/",  home:"https://ao.usembassy.gov/"},
+  {name:"Botswana",             region:"south", id:"072", alert:"https://bw.usembassy.gov/category/alert/",  home:"https://bw.usembassy.gov/"},
+  {name:"Eswatini",             region:"south", id:"748", alert:"https://sz.usembassy.gov/category/alert/",  home:"https://sz.usembassy.gov/"},
+  {name:"Lesotho",              region:"south", id:"426", alert:"https://ls.usembassy.gov/category/alert/",  home:"https://ls.usembassy.gov/"},
+  {name:"Namibia",              region:"south", id:"516", alert:"https://na.usembassy.gov/category/alert/",  home:"https://na.usembassy.gov/"},
+  {name:"South Africa",         region:"south", id:"710", alert:"https://za.usembassy.gov/category/alert/",  home:"https://za.usembassy.gov/"},
+  {name:"Zambia",               region:"south", id:"894", alert:"https://zm.usembassy.gov/category/alert/",  home:"https://zm.usembassy.gov/"},
+  {name:"Zimbabwe",             region:"south", id:"716", alert:"https://zw.usembassy.gov/category/alert/",  home:"https://zw.usembassy.gov/"},
+];
+
+const byId = {};
+COUNTRIES.forEach(c => byId[c.id] = c);
+
+const TRAVEL = "https://travel.state.gov/content/travel/en/traveladvisories/traveladvisories.html/";
+
+const REGION_META = {
+  north:   { label: "North Africa",    fill: "#C0762A", badge: "b-north"   },
+  west:    { label: "West Africa",     fill: "#2E8B4A", badge: "b-west"    },
+  central: { label: "Central Africa",  fill: "#9B3DAB", badge: "b-central" },
+  east:    { label: "East Africa",     fill: "#1E7DB8", badge: "b-east"    },
+  south:   { label: "Southern Africa", fill: "#B52525", badge: "b-south"   },
+};
+
+const REGION_ORDER = ["north","west","central","east","south"];
+
+let selected = null;
+let currentK = 1;
+
+function renderSidebar(filter) {
+  const sb = document.getElementById('sidebar');
+  const q  = (filter || '').toLowerCase();
+  let html = '';
+  REGION_ORDER.forEach(r => {
+    const meta  = REGION_META[r];
+    const items = COUNTRIES.filter(c => c.region === r).sort((a,b) => a.name.localeCompare(b.name));
+    const vis   = items.filter(c => !q || c.name.toLowerCase().includes(q));
+    if (q && vis.length === 0) return;
+    html += `<div class="sec-hdr">${meta.label} (${items.length})</div>`;
+    items.forEach(c => {
+      const hide = q && !c.name.toLowerCase().includes(q) ? ' hidden' : '';
+      const act  = selected && selected.id === c.id      ? ' active' : '';
+      const short = meta.label.replace(' Africa','').replace('ern','');
+      html += `<div class="citem${act}${hide}" data-id="${c.id}">
+        <span class="cname">${c.name}</span>
+        <span class="cbadge ${meta.badge}">${short}</span>
+      </div>`;
+    });
+  });
+  sb.innerHTML = html;
+  sb.querySelectorAll('.citem').forEach(el => el.addEventListener('click', () => selectCountry(el.dataset.id, true)));
+}
+
+function updateInfobar() {
+  const ib = document.getElementById('infobar');
+  if (!selected) {
+    ib.innerHTML = `<div class="info-name" style="color:#9e9e96">Select a country</div>
+      <div class="info-sub">Click any country on the map or in the list for direct embassy alert links</div>`;
+    return;
+  }
+  const c    = selected;
+  const meta = REGION_META[c.region];
+  const yr   = new Date().getFullYear();
+  const noteHtml = c.note ? `<span style="font-size:11px;color:#B52525;margin-left:6px;font-family:Arial,sans-serif">${c.note}</span>` : '';
+  ib.innerHTML = `
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <div>
+        <div class="info-name">${c.name} ${noteHtml}</div>
+        <div class="info-sub">${meta.label} &middot; ${c.home.replace('https://','').split('/')[0]}</div>
+      </div>
+    </div>
+    <div class="info-links">
+      <a class="lnk pri" href="${c.alert}" target="_blank" rel="noopener">Latest alerts</a>
+      <a class="lnk" href="${c.home}"  target="_blank" rel="noopener">Embassy home</a>
+      <a class="lnk" href="${TRAVEL}"  target="_blank" rel="noopener">State Dept advisory</a>
+      <a class="lnk" href="https://www.google.com/search?q=US+embassy+${encodeURIComponent(c.name)}+security+alert+${yr}" target="_blank" rel="noopener">Search ${yr} alerts</a>
+    </div>`;
+}
+
+function selectCountry(id, scrollSidebar) {
+  selected = byId[id] || null;
+  renderSidebar(document.getElementById('search').value);
+  updateInfobar();
+  d3.selectAll('.cpath')
+    .classed('sel',    d => d.id === id)
+    .classed('dimmed', d => !!selected && d.id !== id && !!byId[d.id]);
+  if (scrollSidebar && selected) {
+    const el = document.querySelector(`.citem[data-id="${id}"]`);
+    if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+}
+
+document.getElementById('search').addEventListener('input', function () { renderSidebar(this.value); });
+
+// ── Map ───────────────────────────────────────────────────────────────────
+const svg     = d3.select('#mapsvg');
+const g       = d3.select('#mg');
+const W = 800, H = 580;
+
+const proj = d3.geoMercator()
+  .center([20, 2])
+  .scale(370)
+  .translate([W / 2, H / 2]);
+
+const pathGen = d3.geoPath(proj);
+
+const zoom = d3.zoom().scaleExtent([0.6, 14]).on('zoom', event => {
+  currentK = event.transform.k;
+  g.attr('transform', event.transform);
+  g.selectAll('.cpath').attr('stroke-width', d => {
+    const isSel = selected && d.id === selected.id;
+    return (isSel ? 2 : 0.4) / currentK;
+  });
+});
+
+svg.call(zoom);
+svg.on('click', function (event) {
+  if (event.target === this || event.target.tagName === 'svg') {
+    selected = null;
+    renderSidebar(document.getElementById('search').value);
+    updateInfobar();
+    d3.selectAll('.cpath').classed('sel', false).classed('dimmed', false);
+  }
+});
+
+document.getElementById('zin').addEventListener('click',  () => svg.transition().duration(280).call(zoom.scaleBy, 1.5));
+document.getElementById('zout').addEventListener('click', () => svg.transition().duration(280).call(zoom.scaleBy, 0.67));
+document.getElementById('zrst').addEventListener('click', () => svg.transition().duration(380).call(zoom.transform, d3.zoomIdentity));
+
+const tt = document.getElementById('tt');
+const mw = document.getElementById('mapwrap');
+
+d3.json('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json').then(world => {
+  const features = topojson.feature(world, world.objects.countries).features;
+
+  g.selectAll('path')
+    .data(features)
+    .join('path')
+    .attr('class', d => 'cpath' + (byId[d.id] ? '' : ' untracked'))
+    .attr('fill', d => {
+      const c = byId[d.id];
+      if (!c) return '#C0BEB4';
+      return REGION_META[c.region].fill;
+    })
+    .attr('d', pathGen)
+    .on('mousemove', function (event, d) {
+      const c = byId[d.id];
+      if (!c) { tt.style.display = 'none'; return; }
+      const rect = mw.getBoundingClientRect();
+      tt.style.display = 'block';
+      tt.style.left = (event.clientX - rect.left + 14) + 'px';
+      tt.style.top  = (event.clientY - rect.top  - 36) + 'px';
+      tt.textContent = c.name + ' · ' + REGION_META[c.region].label;
+    })
+    .on('mouseleave', () => { tt.style.display = 'none'; })
+    .on('click', function (event, d) {
+      event.stopPropagation();
+      if (!byId[d.id]) return;
+      selectCountry(d.id, true);
+    });
+
+  g.selectAll('.untracked').style('cursor', 'default');
+
+}).catch(() => {
+  document.getElementById('mapwrap').innerHTML =
+    '<div style="padding:2rem;color:#9e9e96;font-size:13px;font-family:Arial,sans-serif">Map topology could not load. Requires an internet connection to fetch Natural Earth data from cdn.jsdelivr.net.</div>';
+});
+
+renderSidebar('');
+updateInfobar();
+</script>
+</body>
+</html>
